@@ -496,7 +496,20 @@ function bum {
             ForEach-Object { ($_ -replace '^.*[\\/]node_modules[\\/]', '') -replace '\\', '/' } |
             Where-Object { $_ -notin @('npm', 'corepack') })
         if ($npmGlobals.Count -gt 0) {
-            Invoke-BumStep 'npm globals' { npm update -g @npmGlobals }
+            # Only the outdated ones: npm update -g reinstalls every package
+            # it is given, even one already on the latest release.
+            # npm outdated exits 1 both when something is outdated and on errors.
+            Invoke-BumStep 'npm globals' {
+                $outdated = @(npm outdated -g --parseable 2>$null)
+                if ($LASTEXITCODE -ne 0 -and $outdated.Count -eq 0) { return }
+                $global:LASTEXITCODE = 0
+                $npmOutdated = @($outdated |
+                    Where-Object { $_ -match '[\\/]node_modules[\\/]' } |
+                    ForEach-Object { (($_ -replace '^.*[\\/]node_modules[\\/]', '') -replace ':.*$', '') -replace '\\', '/' } |
+                    Where-Object { $_ -notin @('npm', 'corepack') })
+                if ($npmOutdated.Count -eq 0) { Write-Host 'npm globals: nothing outdated'; return }
+                npm update -g @npmOutdated
+            }
         }
     }
 

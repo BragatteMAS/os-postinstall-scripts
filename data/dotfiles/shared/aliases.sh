@@ -103,8 +103,22 @@ _bum_npm_globals() {
         | grep -v -x -e npm -e corepack
 }
 
+# Only the outdated globals are passed: `npm update -g <names>` reinstalls
+# every name it gets, even one already on the latest release (npm 11.20,
+# 2026-10-23: about 380 MB on each bum with nothing to update).
 _bum_npm_update() {
-    _bum_npm_globals | xargs npm update -g
+    local outdated rc
+    outdated=$(npm outdated -g --parseable 2>/dev/null); rc=$?
+    # npm outdated exits 1 both when something is outdated and on errors
+    [ "$rc" -eq 0 ] || [ -n "$outdated" ] || return 1
+    outdated=$(printf '%s\n' "$outdated" \
+        | sed -n 's|^.*/node_modules/\([^:]*\):.*|\1|p' \
+        | grep -v -x -e npm -e corepack)
+    if [ -z "$outdated" ]; then
+        printf '==> %s\n' "npm globals: nothing outdated"
+        return 0
+    fi
+    printf '%s\n' "$outdated" | xargs npm update -g
 }
 
 # True when a Python was installed with brew on request and brew no longer

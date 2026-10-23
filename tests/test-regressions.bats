@@ -993,3 +993,69 @@ _run_bum_opencode() {
     run grep -x "add -g opencode-ai" "$BATS_TEST_TMPDIR/bun-Linux.log"
     assert_success
 }
+
+# ── bum updates only the outdated npm globals ────────────────────────
+
+# Helper: stubs every tool bum could reach. npm answers `ls` and `outdated`
+# from files in $BUM_FIXTURES, in the --parseable format, and logs `update`.
+# $1 is the exit status of `npm outdated`: 1 when something is outdated.
+_bum_npm_stubs() {
+    export BUM_FIXTURES="$BATS_TEST_TMPDIR"
+    local stubs="$BATS_TEST_TMPDIR/bin"
+    mkdir -p "$stubs"
+    printf '%s\n' '#!/bin/sh' \
+        'case "$1" in' \
+        '    ls) cat "$BUM_FIXTURES/npm-globals" ;;' \
+        "    outdated) cat \"\$BUM_FIXTURES/npm-outdated\"; exit $1 ;;" \
+        '    update) echo "$*" >> "$BUM_FIXTURES/npm.log" ;;' \
+        'esac' \
+        'exit 0' > "$stubs/npm"
+    printf '#!/bin/sh\necho Darwin\n' > "$stubs/uname"
+    for tool in brew bun uv; do
+        printf '#!/bin/sh\nexit 0\n' > "$stubs/$tool"
+    done
+    chmod +x "$stubs"/*
+    printf '%s\n' /opt/homebrew/lib \
+        /opt/homebrew/lib/node_modules/@bitwarden/cli \
+        /opt/homebrew/lib/node_modules/docx \
+        /opt/homebrew/lib/node_modules/npm > "$BUM_FIXTURES/npm-globals"
+    : > "$BUM_FIXTURES/npm-outdated"
+}
+
+@test "bum reinstalls no npm global that is already on the latest release" {
+    # Real run on macOS 2026-10-23 (npm 11.20.0): `npm update -g` with the six
+    # globals reported "change docx 9.14.0 => 9.14.0" for each one and
+    # reinstalled about 380 MB on every bum, while only npm was outdated.
+    _bum_npm_stubs 1
+    echo "/opt/homebrew/lib/node_modules/npm:npm@12.2.1:npm@11.20.0:npm@12.2.1:global" \
+        > "$BUM_FIXTURES/npm-outdated"
+
+    _run_bum
+    assert_success
+    assert_output --partial "npm globals: nothing outdated"
+    run grep update "$BUM_FIXTURES/npm.log"
+    assert_failure
+}
+
+@test "bum updates only the outdated npm globals" {
+    _bum_npm_stubs 1
+    printf '%s\n' \
+        "/opt/homebrew/lib/node_modules/@bitwarden/cli:@bitwarden/cli@2026.11.0:@bitwarden/cli@2026.10.0:@bitwarden/cli@2026.11.0:global" \
+        "/opt/homebrew/lib/node_modules/npm:npm@12.2.1:npm@11.20.0:npm@12.2.1:global" \
+        > "$BUM_FIXTURES/npm-outdated"
+
+    _run_bum
+    assert_success
+    run cat "$BUM_FIXTURES/npm.log"
+    assert_output "update -g @bitwarden/cli"
+}
+
+@test "bum lists npm globals as failed when npm outdated cannot run" {
+    # npm outdated exits 1 both when something is outdated and on errors such
+    # as an unreachable registry; status 1 with no answer is the error.
+    _bum_npm_stubs 1
+
+    _run_bum
+    assert_failure
+    assert_output --partial "bum: failed: npm globals"
+}

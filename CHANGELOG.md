@@ -49,6 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the end and does not abort the rest of `sysup`.
 
 ### Fixed
+- `bum`: `npm update -g` reinstalled every global package it was given, even
+  one already on the latest release, so each run reinstalled about 380 MB
+  with nothing to update. It now passes only the globals `npm outdated -g`
+  reports, prints "npm globals: nothing outdated" when there are none and
+  lists the step as failed when `npm outdated` cannot run. Same change in the
+  Windows `bum`, not run there (found by timing `bum` on macOS with npm
+  11.20.0).
 - `bum` on macOS: Homebrew 7 asks "Do you want to proceed with the upgrade?"
   before `brew upgrade`, so `bum` stopped and waited for an answer. The two
   `brew upgrade` steps now run with `HOMEBREW_NO_ASK=1` (found by running
