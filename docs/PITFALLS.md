@@ -465,6 +465,20 @@ goes in `~/.gitconfig.local`, shell lines in `~/.zshrc.local` /
 `~/.bashrc.local` (all outside the repo), then `git restore` the template.
 **Ref:** review of 2026-10-05
 
+## 13. Dotfile Sync (2026-10-30)
+
+### 13.1 Installed Dotfile Copy Silently Diverges From Source (HIGH)
+Overwriting `~/.config/shell/aliases.sh` from the repo source without
+reading the installed copy first destroys local-only edits. On 2026-10-30
+the overwrite happened before any `cmp`: the installed copy matched the
+repo HEAD byte-for-byte (9157 bytes), so nothing was lost, but that was
+luck, not a check.
+**Fix:** `cmp` source vs installed copy before every `cp -f`; when they
+differ, diff and merge first. The `bum` skills report is read-only for the
+same reason: an update available is not a failure.
+**Ref:** `data/dotfiles/shared/aliases.sh` (`_bum_skills_check`),
+bragatte_skills `upstream/skills-upstream.py`.
+
 ---
 
 ## Summary

@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `bum` prints a daily read-only provenance report of the agent skills
+  (`_bum_skills_check`): `skills-upstream check` from the main
+  `bragatte_skills` checkout, summarized by state (current /
+  update_available / local_modified) and always exit 0, so a mere update
+  available never lands in the failed-steps summary. The full skills update
+  stays manual: local edits and agent-prompt drift need a human decision.
+  The installed copy of `aliases.sh` is synced with the repo version.
 - `bum` keeps Python on the newest stable release: when a Python was
   installed with brew on request and brew no longer provides `python3`, it
   installs the `python` alias again. Homebrew moves the alias to each new
