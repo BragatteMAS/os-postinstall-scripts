@@ -144,6 +144,16 @@ _bum_python_prerelease() {
         | sed -n '/+/!s/^\(cpython-[^ ]*\).*/\1/p' | head -1
 }
 
+# 2026-10-30: daily provenance report for the agent skills (read-only; the
+# update stays manual: local_modified and prompt drift need a human decision).
+_bum_skills_check() {
+    local dir="$HOME/Documents/GitHub/bragatte_skills"
+    [ -d "$dir" ] || { print -u2 "skills-check: $dir ausente"; return 0 }
+    ( builtin cd -- "$dir" && command uv run --frozen python3 -B upstream/skills-upstream.py check ) \
+        2>/dev/null | awk '{c[$1]++} END {printf "  skills: "; for (k in c) printf "%s=%d ", k, c[k]; print ""}'
+    return 0
+}
+
 # Keyword form on purpose: `bum() {` fails to parse in zsh when the user
 # already has an alias named bum (PITFALLS 12.17).
 # Runs from $HOME in a subshell: brew refuses to start in a directory that
@@ -200,6 +210,9 @@ _bum_run() {
     if command -v npm >/dev/null 2>&1 && [ -n "$(_bum_npm_globals)" ]; then
         _bum_step "npm globals" _bum_npm_update
     fi
+
+    # Agent skills (bragatte_skills): read-only provenance report.
+    _bum_step "skills-check" _bum_skills_check
 
     # Python CLI tools installed with uv
     if command -v uv >/dev/null 2>&1; then
